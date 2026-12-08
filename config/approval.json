@@ -1,0 +1,33 @@
+{
+  "reviewerGroups": {
+    "DB PR Reviewers": {
+      "project": "Contoso.Database",
+      "members": ["Alex Reviewer", "Sam Reviewer"]
+    }
+  },
+  "alwaysMention": { "Jordan DevOps": "DevOps" },
+  "cc": ["Taylor Lead"],
+  "environments": [
+    { "name": "UAT", "branches": ["uat"] },
+    { "name": "Staging", "branches": ["staging", "stage"] },
+    { "name": "Main", "branches": ["main", "master", "production", "prod"] }
+  ],
+  "repoLabels": {
+    "Contoso.Database": "DB",
+    "Contoso.Utility.WebApi": "Utility",
+    "Contoso.Payments.Api": "Payments"
+  },
+  "templates": {
+    "jira": {
+      "supervisor": "Please review and approve the following PR(s):",
+      "team": "Please approve and complete the following PR(s):",
+      "reminder": "Gentle reminder to review and approve the following PR(s):"
+    },
+    "teams": {
+      "supervisor": "Hi {supervisor}, I've raised the PR(s) below for {ticket} and requested your approval in Jira. Could you please review?",
+      "team": "Hi {supervisor}, thanks for approving. I've asked the next reviewers in Jira to approve the PR(s) below for {ticket}.",
+      "reminder": "Hi {name}, gentle reminder about the PR(s) below for {ticket}.",
+      "other": "Hi {name}, could you please review and approve the PR(s) below for {ticket}? I've also mentioned you in Jira."
+    }
+  }
+}
