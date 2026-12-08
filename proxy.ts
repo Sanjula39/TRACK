@@ -1,6 +1,19 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { hostAllowed, sameOriginWrite } from "@/lib/request-guard";
 import { SESSION_COOKIE, appUrl, signInEnabled, verifySessionToken } from "@/lib/session-token";
+import { getUser } from "@/lib/user-store";
+
+/**
+ * A session counts only if its user is in this TRACK's data and it wasn't ended by signing out.
+ * A cookie that is merely well-signed isn't enough: another copy of TRACK on the same address with the
+ * same TRACK_SECRET (or a revoked session) would otherwise look signed in with no user behind it.
+ */
+function liveSession(token: string | undefined): boolean {
+  const claims = verifySessionToken(token);
+  if (!claims) return false;
+  const user = getUser(claims.accountId);
+  return Boolean(user && (user.sessionVersion ?? 0) === claims.version);
+}
 
 /**
  * Runs before every route.
@@ -22,19 +35,25 @@ export function proxy(request: NextRequest) {
   if (!signInEnabled()) return NextResponse.next();
 
   const { pathname, search } = request.nextUrl;
-  const signedIn = Boolean(verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value));
+  const cookie = request.cookies.get(SESSION_COOKIE)?.value;
+  const signedIn = liveSession(cookie);
+  /** Drop a cookie that no longer stands for anyone, so the browser stops sending it. */
+  const clearStale = (res: NextResponse) => {
+    if (cookie && !signedIn) res.cookies.delete(SESSION_COOKIE);
+    return res;
+  };
 
   if (pathname === "/login") {
-    return signedIn ? NextResponse.redirect(appUrl(request, "/")) : NextResponse.next();
+    return signedIn ? NextResponse.redirect(appUrl(request, "/")) : clearStale(NextResponse.next());
   }
   if (pathname.startsWith("/api/auth/") || signedIn) return NextResponse.next();
 
   if (pathname.startsWith("/api/")) {
-    return NextResponse.json({ error: "Sign in to TRACK first.", code: "signed-out" }, { status: 401 });
+    return clearStale(NextResponse.json({ error: "Sign in to TRACK first.", code: "signed-out" }, { status: 401 }));
   }
   const login = appUrl(request, "/login");
   if (pathname !== "/") login.searchParams.set("next", pathname + search);
-  return NextResponse.redirect(login);
+  return clearStale(NextResponse.redirect(login));
 }
 
 export const config = {
